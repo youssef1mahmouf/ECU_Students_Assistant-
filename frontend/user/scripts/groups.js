@@ -11,7 +11,7 @@ import { bootChrome } from '/shared/shell.js';
 import { api } from '/shared/api.js';
 import { escapeHtml, svg, formatDate, showMessage, setBusy, confirmDialog, toast } from '/shared/ui.js';
 import { t, kindLabel } from '/shared/i18n.js';
-import { requireSignIn, currentUser } from '/shared/session.js';
+import { requireSignIn, currentUser, permissions } from '/shared/session.js';
 import { createView } from '/shared/ui/view.js';
 import { invalidateApi } from '/shared/api.js';
 
@@ -26,6 +26,26 @@ if (user && !user.confirmed) {
   document.getElementById('userBanner').innerHTML =
     `<div class="notice notice--warning" role="status">${svg('clock')}
       <p class="notice__body">${escapeHtml(t('user.pendingNotice'))}</p></div>`;
+}
+
+/**
+ * Whether this viewer may open this group, and what the card should offer.
+ *
+ * The answer comes from /api/user/groups, which returns the caller's own group
+ * and nothing else, so "is this mine" is the server's statement rather than
+ * anything read out of the URL. It is still only a display decision: the records
+ * below are fetched from /api/user/records, which ignores any group the client
+ * asks for and always serves req.user.group.
+ *
+ *   staff   -> every group is open
+ *   student -> own approved group open, every other group locked
+ */
+function accessFor(name, mineNames) {
+  if (permissions().isAdmin) return { open: true, href: '/admin/groups/' };
+  if (!mineNames.has(name)) return { open: false, joinable: true };
+  return mine.confirmed
+    ? { open: true, href: '#group-content' }
+    : { open: false, pending: true };
 }
 
 let catalogue = [];
@@ -47,13 +67,27 @@ const groupView = createView('#groupCards', {
       .map((group) => {
         const isMine = mineNames.has(group.name);
         const isPending = group.name === mine.currentGroup && !mine.confirmed;
-        return `<article class="card">
+        const access = accessFor(group.name, mineNames);
+        /* One control per card, and never a sign-in prompt here: this page is
+           already behind a session, so a visitor never reaches it at all. */
+        const action = access.open
+          ? `<a class="btn btn--secondary btn--sm" href="${access.href}">${svg('arrow-right')}
+               <span>${escapeHtml(t('action.open'))}</span></a>`
+          : access.joinable
+            ? /* Asking to join stays available: it is the existing request flow,
+                 and it changes nothing until an administrator approves it. */
+              `<button class="btn btn--secondary btn--sm" type="button"
+                 data-join="${escapeHtml(group.name)}">${svg('plus')}
+                 <span>${escapeHtml(t('groups.join'))}</span></button>`
+            : `<span class="badge badge--outline">${svg(access.pending ? 'clock' : 'lock')}
+               ${escapeHtml(access.pending ? t('user.needApproval') : t('state.locked'))}</span>`;
+        return `<article class="card card--group${access.open ? '' : ' is-locked'}">
         <div class="card__head">
           <h3 class="card__title" dir="auto">${escapeHtml(group.name)}</h3>
           ${
-            isMine
+            isMine && mine.confirmed
               ? `<span class="badge badge--success">${svg('check')}${escapeHtml(
-                  mine.confirmed ? t('state.confirmed') : t('user.needApproval')
+                  t('state.confirmed')
                 )}</span>`
               : isPending
                 ? `<span class="badge badge--warning">${escapeHtml(t('user.needApproval'))}</span>`
@@ -61,13 +95,8 @@ const groupView = createView('#groupCards', {
           }
         </div>
         ${group.description ? `<p class="muted small">${escapeHtml(group.description)}</p>` : ''}
-        ${
-          isMine || isPending
-            ? ''
-            : `<div class="card__foot"><button class="btn btn--secondary btn--sm" type="button"
-                 data-join="${escapeHtml(group.name)}">${svg('plus')}
-                 <span>${escapeHtml(t('groups.join'))}</span></button></div>`
-        }
+        ${access.open ? '' : `<p class="muted small">${escapeHtml(t('groups.lockedNote'))}</p>`}
+        <div class="card__foot">${action}</div>
       </article>`;
       })
       .join('');

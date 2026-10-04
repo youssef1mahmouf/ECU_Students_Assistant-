@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#f6f5fb">
-  <meta name="description" content="بوابة طلاب ECU: التقييمات المعلنة ومعلومات المجموعات.">
-  <title>ECU Students Portal</title>
+  <meta name="description" content="بوابة طلاب ECU: المساعدون المنشورون ومعلومات المجموعات.">
+  <title>ECU Student Assistant</title>
   <link rel="stylesheet" href="/shared/tokens.css">
   <link rel="stylesheet" href="/shared/base.css">
   <link rel="stylesheet" href="/shared/components.css">
@@ -20,14 +20,20 @@
     <header class="topbar" id="appHeader"></header>
 
     <div class="app__body app__body--no-nav">
+      <!-- The public pages have no permanent sidebar on a wide screen: the bar is
+           the navigation there. This element still exists so that below the
+           breakpoint the drawer has real links to draw, and so the menu button
+           in the header is a working control instead of a dead one. -->
+      <aside class="sidebar" id="appSidebar"></aside>
+
       <main class="page shell" id="main">
         <div id="previewBanner"></div>
 
         <!-- Landing. Shown to a visitor; removed for a signed-in preview. -->
         <section class="hero" id="guestHero">
           <p class="eyebrow" data-i18n="guest.eyebrow">ECU</p>
-          <h1 data-i18n="guest.title">مساحة المجموعات والتقييمات</h1>
-          <p class="lead" data-i18n="guest.lead">معلومات عامة عن التقييمات، ثم تسجيل الدخول للوصول إلى محتوى مجموعتك.</p>
+          <h1 data-i18n="guest.title">مساحة المجموعات والمساعد</h1>
+          <p class="lead" data-i18n="guest.lead">معلومات عامة عن المساعد، ثم تسجيل الدخول للوصول إلى محتوى مجموعتك.</p>
           <div class="cluster">
             <a class="btn btn--primary btn--lg" href="/user/signin/" data-i18n="nav.signin">تسجيل الدخول</a>
             <a class="btn btn--secondary btn--lg" href="/user/register/" data-i18n="nav.register">حساب جديد</a>
@@ -36,7 +42,7 @@
 
         <section class="page__section" aria-labelledby="latest-heading">
           <div class="section__head">
-            <h2 id="latest-heading" data-i18n="guest.latest">آخر التقييمات المعلنة</h2>
+            <h2 id="latest-heading" data-i18n="guest.latest">آخر المساعدين المنشورين</h2>
             <a class="small" href="/guest/assessments/" data-i18n="action.viewAll">عرض الكل</a>
           </div>
           <div class="stack" id="publicAssessments"></div>

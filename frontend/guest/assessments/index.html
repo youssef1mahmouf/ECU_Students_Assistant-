@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#f6f5fb">
-  <title data-i18n="title.assessments">التقييمات المعلنة</title>
+  <title data-i18n="title.assessments">المساعدون المنشورون</title>
   <link rel="stylesheet" href="/shared/tokens.css">
   <link rel="stylesheet" href="/shared/base.css">
   <link rel="stylesheet" href="/shared/components.css">
@@ -19,11 +19,15 @@
     <header class="topbar" id="appHeader"></header>
 
     <div class="app__body app__body--no-nav">
+      <!-- Same arrangement as the Home page: no sidebar column on a wide screen,
+           a real drawer below the breakpoint. See guest/index.html. -->
+      <aside class="sidebar" id="appSidebar"></aside>
+
       <main class="page shell shell--narrow" id="main">
         <div class="page-head">
           <div class="page-head__text">
             <p class="eyebrow" data-i18n="guest.publicEyebrow">Public information</p>
-            <h1 data-i18n="guest.assessments">التقييمات المعلنة</h1>
+            <h1 data-i18n="guest.assessments">المساعدون المنشورون</h1>
             <p class="lead" data-i18n="guest.assessmentsNote">كل ما هو مسموح للزوار بمشاهدته.</p>
           </div>
         </div>

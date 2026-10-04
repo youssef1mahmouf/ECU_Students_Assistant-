@@ -168,47 +168,57 @@ async function run() {
     subject: 'assessments',
     displayName: '',
     published: false,
+    weekNumber: '1',
+    sessionKind: 'lecture',
+    lectureNumber: '1',
     fileName: 'sheet.png',
     fileBase64: b64(PNG),
   });
   check('a valid PNG is accepted for a real group', pngUpload.status === 201, `status ${pngUpload.status} ${pngUpload.text}`);
   const png = pngUpload.json?.document || {};
   check('the answer carries metadata only, never a storage key', png.id && !pngUpload.text.includes('storageKey') && !pngUpload.text.includes('checksum'), pngUpload.text.slice(0, 120));
-  check('the file lands under <group>/<subject>/', fs.existsSync(path.join(storageRoot(), 'ga-6', 'assessments')), storageRoot());
+  check('the file lands under its own subject/week/session folder',
+    fs.existsSync(path.join(storageRoot(), 'assessments', 'Week 1', 'lecture-1')), storageRoot());
   const storedFiles = filesUnder(storageRoot());
-  check('the stored file name is generated, not the client name', storedFiles.length === 1 && !storedFiles[0].endsWith('sheet.png'), storedFiles.join(','));
+  check('the stored file keeps its own sanitised name, so two different files cannot land on one slot',
+    storedFiles.length === 1 && storedFiles[0].endsWith('sheet.png'), storedFiles.join(','));
+  check('the stored name carries no path from the client',
+    storedFiles.length === 1 && !/[\\/]/.test(path.basename(storedFiles[0])) && !storedFiles[0].includes('..'),
+    storedFiles.join(','));
   check('the stored bytes match the upload', storedFiles.length === 1 && Buffer.compare(fs.readFileSync(storedFiles[0]), PNG) === 0);
 
   const pdfUpload = await upload(owner.jar, owner.csrf, {
-    group: 'GA-6', subject: 'assessments', fileName: 'book.pdf', published: true, fileBase64: b64(PDF),
+    group: 'GA-6', subject: 'assessments', weekNumber: '2', sessionKind: 'lecture', lectureNumber: '1',
+    fileName: 'book.pdf', published: true, fileBase64: b64(PDF),
   });
   check('a valid PDF is accepted', pdfUpload.status === 201, `status ${pdfUpload.status}`);
   const gifUpload = await upload(owner.jar, owner.csrf, {
-    group: 'GA-1', subject: 'assessments', fileName: 'logo.gif', published: true, fileBase64: b64(GIF),
+    group: 'GA-1', subject: 'assessments', weekNumber: '3', sessionKind: 'lecture', lectureNumber: '1',
+    fileName: 'logo.gif', published: true, fileBase64: b64(GIF),
   });
   check('a GIF in another group is accepted (staff scope)', gifUpload.status === 201, `status ${gifUpload.status}`);
 
-  check('an executable is refused', (await upload(owner.jar, owner.csrf, { group: 'GA-6', subject: 'assessments', fileName: 'tool.exe', fileBase64: b64(EXE_TRAP) })).status === 400);
-  check('an HTML body wearing a .png name is refused', (await upload(owner.jar, owner.csrf, { group: 'GA-6', subject: 'assessments', fileName: 'page.png', fileBase64: b64(HTML_TRAP) })).status === 400);
-  check('a PNG named .pdf is refused (content/extension mismatch)', (await upload(owner.jar, owner.csrf, { group: 'GA-6', subject: 'assessments', fileName: 'real.pdf', fileBase64: b64(PNG) })).status === 400);
-  check('an SVG is refused', (await upload(owner.jar, owner.csrf, { group: 'GA-6', subject: 'assessments', fileName: 'icon.svg', fileBase64: b64(SVG_TRAP) })).status === 400);
-  check('a zero-byte upload is refused', (await upload(owner.jar, owner.csrf, { group: 'GA-6', subject: 'assessments', fileName: 'x.png', fileBase64: '' })).status === 400);
+  check('an executable is refused', (await upload(owner.jar, owner.csrf, { group: 'GA-6', subject: 'assessments', fileName: 'tool.exe', weekNumber: '1', sessionKind: 'lecture', lectureNumber: '1', fileBase64: b64(EXE_TRAP) })).status === 400);
+  check('an HTML body wearing a .png name is refused', (await upload(owner.jar, owner.csrf, { group: 'GA-6', subject: 'assessments', fileName: 'page.png', weekNumber: '1', sessionKind: 'lecture', lectureNumber: '1', fileBase64: b64(HTML_TRAP) })).status === 400);
+  check('a PNG named .pdf is refused (content/extension mismatch)', (await upload(owner.jar, owner.csrf, { group: 'GA-6', subject: 'assessments', fileName: 'real.pdf', weekNumber: '1', sessionKind: 'lecture', lectureNumber: '1', fileBase64: b64(PNG) })).status === 400);
+  check('an SVG is refused', (await upload(owner.jar, owner.csrf, { group: 'GA-6', subject: 'assessments', fileName: 'icon.svg', weekNumber: '1', sessionKind: 'lecture', lectureNumber: '1', fileBase64: b64(SVG_TRAP) })).status === 400);
+  check('a zero-byte upload is refused', (await upload(owner.jar, owner.csrf, { group: 'GA-6', subject: 'assessments', fileName: 'x.png', weekNumber: '1', fileBase64: '' })).status === 400);
 
   const oversized = await upload(owner.jar, owner.csrf, {
-    group: 'GA-6', subject: 'assessments', fileName: 'big.png', fileBase64: b64(Buffer.concat([PNG, Buffer.alloc(1024 * 1024 + 64, 7)])),
+    group: 'GA-6', subject: 'assessments', weekNumber: '4', fileName: 'big.png', fileBase64: b64(Buffer.concat([PNG, Buffer.alloc(1024 * 1024 + 64, 7)])),
   });
   check(`an oversized file is refused (limit ${Math.round(config.upload.maxBytes / (1024 * 1024))} MB)`, oversized.status === 400 || oversized.status === 413, `status ${oversized.status}`);
 
-  const studentUpload = await upload(six.jar, six.csrf, { group: 'GA-6', subject: 'assessments', fileName: 'sneak.png', fileBase64: b64(PNG) });
+  const studentUpload = await upload(six.jar, six.csrf, { group: 'GA-6', subject: 'assessments', fileName: 'sneak.png', weekNumber: '1', sessionKind: 'lecture', lectureNumber: '1', fileBase64: b64(PNG) });
   check('a student cannot upload', studentUpload.status === 403, `status ${studentUpload.status}`);
-  const anonymousUpload = await open('/api/admin/documents', { method: 'POST', body: { group: 'GA-6', subject: 'assessments', fileName: 'a.png', fileBase64: b64(PNG) } });
+  const anonymousUpload = await open('/api/admin/documents', { method: 'POST', body: { group: 'GA-6', subject: 'assessments', fileName: 'a.png', weekNumber: '1', sessionKind: 'lecture', lectureNumber: '1', fileBase64: b64(PNG) } });
   check('an anonymous upload is refused before any handler runs', anonymousUpload.status === 401 || anonymousUpload.status === 403, `status ${anonymousUpload.status}`);
-  const noCsrf = await open('/api/admin/documents', { jar: owner.jar, method: 'POST', body: { group: 'GA-6', subject: 'assessments', fileName: 'a.png', fileBase64: b64(PNG) } });
+  const noCsrf = await open('/api/admin/documents', { jar: owner.jar, method: 'POST', body: { group: 'GA-6', subject: 'assessments', fileName: 'a.png', weekNumber: '1', sessionKind: 'lecture', lectureNumber: '1', fileBase64: b64(PNG) } });
   check('an upload without the CSRF header is blocked', noCsrf.status === 403, `status ${noCsrf.status}`);
 
-  check('an unknown group is refused', (await upload(owner.jar, owner.csrf, { group: 'ZZ-9', subject: 'assessments', fileName: 'a.png', fileBase64: b64(PNG) })).status === 400);
-  check('an unknown subject is refused', (await upload(owner.jar, owner.csrf, { group: 'GA-6', subject: 'ghost-subject', fileName: 'a.png', fileBase64: b64(PNG) })).status === 400);
-  const traversal = await upload(owner.jar, owner.csrf, { group: '../../etc', subject: '../subjects', fileName: 'a.png', fileBase64: b64(PNG) });
+  check('an unknown group is refused', (await upload(owner.jar, owner.csrf, { group: 'ZZ-9', subject: 'assessments', fileName: 'a.png', weekNumber: '1', sessionKind: 'lecture', lectureNumber: '1', fileBase64: b64(PNG) })).status === 400);
+  check('an unknown subject is refused', (await upload(owner.jar, owner.csrf, { group: 'GA-6', subject: 'ghost-subject', fileName: 'a.png', weekNumber: '1', sessionKind: 'lecture', lectureNumber: '1', fileBase64: b64(PNG) })).status === 400);
+  const traversal = await upload(owner.jar, owner.csrf, { group: '../../etc', subject: '../subjects', fileName: 'a.png', weekNumber: '1', sessionKind: 'lecture', lectureNumber: '1', fileBase64: b64(PNG) });
   check('a traversal attempt in group/subject is refused', traversal.status === 400, `status ${traversal.status}`);
   check('nothing was written outside the two expected folders', filesUnder(storageRoot()).length === 3, String(filesUnder(storageRoot()).length));
 
@@ -248,14 +258,20 @@ async function run() {
   console.log('\n[2b] A document can be assigned to more than one group');
   // GA-6 + GA-2 are used here so the GA-1 folder the lifecycle checks empty later stays untouched.
   const sharedUpload = await upload(owner.jar, owner.csrf, {
-    groups: ['GA-6', 'GA-2'], subject: 'assessments', fileName: 'shared.pdf', published: true, fileBase64: b64(PDF),
+    groups: ['GA-6', 'GA-2'], subject: 'assessments', weekNumber: '5', sessionKind: 'lecture', lectureNumber: '1', fileName: 'shared.pdf', published: true, fileBase64: b64(PDF),
   });
   check('an upload with a group list is accepted', sharedUpload.status === 201, `status ${sharedUpload.status} ${sharedUpload.text}`);
   const shared = sharedUpload.json?.document || {};
   check('the record carries every selected group',
     (shared.groups || []).join(',') === 'GA-6,GA-2', JSON.stringify(shared.groups));
+  /* One row, one copy of the bytes. Storage is <subject>/Week <n>/…, never one
+     folder per selected group, so "stored once" is checked by counting the actual
+     copies rather than by looking for a <group> directory. */
+  const sharedFiles = filesUnder(storageRoot()).filter((file) => file.endsWith('shared.pdf'));
   check('the bytes are stored once, under the primary group',
-    fs.existsSync(path.join(storageRoot(), 'ga-6', 'assessments')));
+    sharedFiles.length === 1
+      && fs.existsSync(path.join(storageRoot(), 'assessments', 'Week 5', 'lecture-1', 'PDF', 'shared.pdf')),
+    JSON.stringify(sharedFiles));
   const sharedId = shared.id;
   check('the primary group can open it', (await open(`/api/documents/${sharedId}/file`, { jar: six.jar })).status === 200);
   const two = await signIn('two@ecu.edu.eg');

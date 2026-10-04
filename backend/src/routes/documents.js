@@ -147,7 +147,7 @@ managerRouter.post(
   requireCap('documentsManage'),
   uploadLimiter,
   asyncHandler(async (req, res) => {
-    const body = v.pick(req.body, ['group', 'groups', 'subject', 'displayName', 'published', 'fileName', 'fileBase64', 'weekNumber', 'sessionKind', 'lectureNumber']);
+    const body = v.pick(req.body, ['group', 'groups', 'subject', 'displayName', 'published', 'fileName', 'fileBase64', 'weekNumber', 'sessionKind', 'lectureNumber', 'keepPrevious', 'archivePrevious']);
     const groups = await resolveUploadGroups(body);
     const group = groups[0];
     const slug = v.subjectSlug(body.subject);
@@ -167,7 +167,7 @@ managerRouter.post(
       ? upload.displayName
       : documents.safeDisplayName(body.displayName, upload.displayName);
 
-    const storageKey = documents.buildStorageKey({
+    let storageKey = documents.buildStorageKey({
       subject: subject.slug,
       week: weekNumber,
       sessionKind,
@@ -181,9 +181,26 @@ managerRouter.post(
 
     /* Re-uploading the same name into the same subject/week/session/type folder is a
        deliberate replacement: the old row is replaced and the bytes are overwritten. A
-       different file name is a new document, so the folder accumulates. */
-    const existing = (await store.listDocuments({ subject: subject.slug }))
-      .find((row) => row.storageKey === storageKey);
+       different file name is a new document, so the folder accumulates.
+     */
+    const siblingRows = await store.listDocuments({ subject: subject.slug });
+    const occupant = siblingRows.find((row) => row.storageKey === storageKey);
+
+    /* `keepPrevious` is the opt-in used by Library Management. The previous file must
+       survive, so the new bytes go to a fresh version slot and the old row stays as its
+       own record instead of being overwritten. The default is false, so an ordinary
+       upload behaves exactly as it did before this flag existed. */
+    const keepPrevious = occupant ? v.boolean(body.keepPrevious, false) : false;
+    const archivePrevious = keepPrevious && v.boolean(body.archivePrevious, false);
+
+    let previous = null;
+    if (keepPrevious) {
+      previous = occupant;
+      storageKey = documents.versionedStorageKey(
+        storageKey,
+        new Set(siblingRows.map((row) => row.storageKey)),
+      );
+    }
 
     await documents.writeDocumentFile(storageKey, upload.buffer);
 
@@ -207,9 +224,13 @@ managerRouter.post(
 
     let document;
     try {
-      document = existing
-        ? await store.updateDocument(existing.id, patch)
-        : await store.createDocument(patch);
+      /* A preserved previous version is never written over: it is a new record, and
+         the old one keeps both its bytes and its own id. */
+      document = previous
+        ? await store.createDocument(patch)
+        : occupant
+          ? await store.updateDocument(occupant.id, patch)
+          : await store.createDocument(patch);
     } catch (error) {
       // Metadata failed: leave no orphan file behind.
       await documents.removeDocumentFile(storageKey);
@@ -218,13 +239,24 @@ managerRouter.post(
 
     await logActivity({
       actor: req.user.name,
-      action: `${existing ? 'Replaced' : 'Uploaded'} "${displayName}" at ${storageKey} for ${groups.join(', ')}.`,
+      action: `${previous ? 'Published a new version of' : occupant ? 'Replaced' : 'Uploaded'} "${displayName}" at ${storageKey} for ${groups.join(', ')}.`,
       level: 'admin',
       page: '/admin/documents/',
       actorRole: req.user.role,
     });
+    /* Archiving is the last step and is only ever explicit: the old row keeps its bytes
+       and its record, and simply stops being published, so students no longer receive
+       it. Staff can still open it, because canReadDocument returns early for staff. */
+    if (previous && archivePrevious) await store.updateDocument(previous.id, { published: false });
+
     const subjectsById = await loadSubjects();
-    res.status(existing ? 200 : 201).json({ document: withSubjectName(document, subjectsById), replaced: Boolean(existing) });
+    res.status(occupant ? 200 : 201).json({
+      document: withSubjectName(document, subjectsById),
+      replaced: Boolean(occupant && !previous),
+      versioned: Boolean(previous),
+      previous: previous ? withSubjectName(previous, subjectsById) : null,
+      previousArchived: Boolean(previous && archivePrevious),
+    });
   })
 );
 

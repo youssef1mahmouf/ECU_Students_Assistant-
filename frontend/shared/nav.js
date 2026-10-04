@@ -15,6 +15,10 @@
  */
 import { currentUser, permissions } from '/shared/session.js';
 
+/* The canonical Home destination. One constant, so the brand and the Home
+   navigation item can never disagree about where Home is. */
+export const HOME_ROUTE = '/';
+
 const ICONS = {
   dashboard: 'layout-dashboard',
   library: 'library',
@@ -37,7 +41,10 @@ const ICONS = {
 
 /* --------------------------------------------------------------- student */
 export const STUDENT_NAV = [
-  { id: 'home', href: '/user/', key: 'nav.home', icon: ICONS.home },
+  /* Home is the public Home for every role, exactly like the brand. The id stays
+     "home" so this is still the entry marked current on the page a student lands
+     on, and the sidebar/drawer keep working unchanged. */
+  { id: 'home', href: HOME_ROUTE, key: 'nav.home', icon: ICONS.home },
   { id: 'library', href: '/user/library/', key: 'nav.library', icon: ICONS.library },
   { id: 'documents', href: '/user/documents/', key: 'nav.documents', icon: ICONS.documents },
   { id: 'groups', href: '/user/groups/', key: 'nav.groups', icon: ICONS.groups },
@@ -58,6 +65,9 @@ export const ADMIN_NAV = [
   {
     headingKey: 'nav.sectionOverview',
     items: [
+      /* Home is the public landing page, open to every staff account; Dashboard
+         is the admin workspace. Both belong here and they are not the same. */
+      { id: 'home', href: HOME_ROUTE, key: 'nav.home', icon: ICONS.home },
       { id: 'dashboard', href: '/admin/dashboard/', key: 'admin.dashboard', icon: ICONS.dashboard, cap: 'dashboard' },
       { id: 'notifications', href: '/admin/notifications/', key: 'nav.notifications', icon: ICONS.notifications, cap: 'dashboard' },
       { id: 'activity', href: '/admin/activity/', key: 'admin.activity', icon: ICONS.activity, cap: 'activityView' },
@@ -90,6 +100,9 @@ export const ADMIN_NAV = [
   },
 ];
 
+/* Home is deliberately NOT in this list: the sidebar already shows it at every
+   width (and it becomes the drawer below 1080px), while a sixth label in the bar
+   would overflow between the breakpoint and a laptop width. */
 export const ADMIN_TOPBAR = ['dashboard', 'accounts', 'groups', 'documents', 'problems'];
 
 /* ---------------------------------------------------------------- public */
@@ -97,7 +110,7 @@ export const ADMIN_TOPBAR = ['dashboard', 'accounts', 'groups', 'documents', 'pr
    admin link for a signed-out browser: everyone signs in at one address and is
    routed by role afterwards. */
 export const PUBLIC_NAV = [
-  { id: 'home', href: '/', key: 'nav.home', icon: ICONS.home },
+  { id: 'home', href: HOME_ROUTE, key: 'nav.home', icon: ICONS.home },
   { id: 'assessments', href: '/guest/assessments/', key: 'nav.assessments', icon: ICONS.assessments },
 ];
 
@@ -126,31 +139,33 @@ export function adminItems() {
  * `active` is the id of the current page and gets aria-current="page".
  */
 export function navigationFor(area) {
-  if (area === 'admin') return adminItems();
+  if (area === 'admin' || permissions().isAdmin) return adminItems();
   if (currentUser()) return STUDENT_NAV;
   return PUBLIC_NAV;
 }
 
 export function topbarIdsFor(area) {
-  if (area === 'admin') return ADMIN_TOPBAR;
+  if (area === 'admin' || permissions().isAdmin) return ADMIN_TOPBAR;
   if (currentUser()) return STUDENT_TOPBAR;
   return PUBLIC_TOPBAR;
 }
 
 /** Grouped view for the sidebar; a flat list for the topbar. */
 export function sidebarSectionsFor(area) {
-  if (area === 'admin') return adminSections();
+  if (area === 'admin' || permissions().isAdmin) return adminSections();
   if (!currentUser()) return [{ headingKey: 'nav.sectionBrowse', items: PUBLIC_NAV }];
   return [{ headingKey: 'nav.sectionStudy', items: STUDENT_NAV }];
 }
 
 /** The account-menu entries. Staff never see student-only wording here. */
 export function accountLinksFor(area) {
-  if (area === 'admin') {
+  if (area === 'admin' || permissions().isAdmin) {
     return [
+      /* This is the one link to / in this menu; Home is filtered out below so
+         the same address never appears twice under two different names. */
       { href: '/', key: 'nav.site' },
       ...adminItems()
-        .filter((item) => item.id !== 'dashboard')
+        .filter((item) => item.id !== 'dashboard' && item.id !== 'home')
         .map((item) => ({ href: item.href, key: item.key })),
       { href: '/admin/profile/', key: 'nav.profile' },
       { href: '/admin/settings/', key: 'nav.settings' },

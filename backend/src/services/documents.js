@@ -170,6 +170,13 @@ function decodeUpload({ fileName, fileBase64 } = {}) {
     size: buffer.length,
     checksum: crypto.createHash('sha256').update(buffer).digest('hex'),
     displayName: safeDisplayName(fileName, `document.${detected.ext}`),
+    /* The name the file is stored under. This was never returned before, so
+       buildStorageKey received undefined and every upload into the same folder
+       collapsed onto one slot ("file.pdf") - which meant a second, differently
+       named upload silently overwrote the first. safeFileName already strips path
+       separators and control characters, and resolveInsideStorage re-checks the
+       result, so this stays server-derived rather than a client path. */
+    fileName: safeFileName(fileName, detected.ext),
   };
 }
 
@@ -265,6 +272,29 @@ function safeFileName(raw, ext) {
  */
 function documentSlot({ subject, week, sessionKind, sessionNumber, ext, filename } = {}) {
   return [subject, week, sessionKind, sessionNumber, storageFolder(ext), filename].join('|');
+}
+
+/**
+ * The next free "name-vN.ext" key beside an occupied one.
+ *
+ * A replacement upload that must PRESERVE the previous file cannot reuse the slot: the
+ * slot IS the path of the bytes already on disk. This walks forward to the first unused
+ * version suffix rather than overwriting, so the old file stays readable through its own
+ * record. It only appends to the file name and keeps the subject/week/session folders,
+ * so the stored tree still reads the same way to a person browsing it.
+ */
+function versionedStorageKey(baseKey, takenKeys) {
+  const slash = baseKey.lastIndexOf('/');
+  const dir = slash < 0 ? '' : baseKey.slice(0, slash + 1);
+  const file = slash < 0 ? baseKey : baseKey.slice(slash + 1);
+  const dot = file.lastIndexOf(".");
+  const stem = dot > 0 ? file.slice(0, dot) : file;
+  const ext = dot > 0 ? file.slice(dot) : '';
+  for (let version = 2; version <= 99; version += 1) {
+    const candidate = `${dir}${stem}-v${version}${ext}`;
+    if (!takenKeys.has(candidate)) return candidate;
+  }
+  throw ApiError.conflict('This file already has 98 stored versions.');
 }
 
 function buildStorageKey({ subject, week, sessionKind, sessionNumber, ext, filename } = {}) {
@@ -402,6 +432,7 @@ module.exports = {
   resolveInsideStorage,
   decodeUpload,
   buildStorageKey,
+  versionedStorageKey,
   writeDocumentFile,
   removeDocumentFile,
   readDocumentFile,

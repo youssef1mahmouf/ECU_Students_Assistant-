@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#f6f5fb">
   <meta name="robots" content="noindex">
-  <title>فهرس المكتبة</title>
+  <title>إدارة المكتبة</title>
   <link rel="stylesheet" href="/shared/tokens.css">
   <link rel="stylesheet" href="/shared/base.css">
   <link rel="stylesheet" href="/shared/components.css">
@@ -28,8 +28,8 @@
         <div class="page-head">
           <div class="page-head__text">
             <p class="eyebrow" data-i18n="nav.libraryAdmin">فهرس المكتبة</p>
-            <h1 data-i18n="admin.library">فهرس المكتبة</h1>
-            <p class="lead" data-i18n="library.subtitle">فهرس المواد الدراسية المشترك: المواد ثم الأسابيع ثم الجلسات ثم الملفات.</p>
+            <h1 data-i18n="admin.libraryManage">إدارة المكتبة</h1>
+            <p class="lead" data-i18n="admin.libraryManageLead">المواد والملفات التي يرفعها الأدمن يدويًا.</p>
           </div>
         </div>
 
@@ -44,11 +44,91 @@
           </label>
           <button class="btn btn--secondary" type="button" id="adminLibraryRefresh" data-i18n="action.refresh">
             تحديث</button>
+          <span class="toolbar__spacer"></span>
+          <span class="count-pill" id="adminLibraryCount">0</span>
         </div>
 
+        <!-- Publishing is the primary action on this page, so the upload controls sit
+             above the index rather than below the fold. The replace banner appears in
+             this slot only while a new version of an existing file is being staged. -->
+        <div id="libraryReplaceBanner" role="status" hidden></div>
+<section class="page__section" aria-labelledby="library-upload-heading">
+          <h2 id="library-upload-heading" data-i18n="package.uploadTitle">رفع ملف</h2>
+          <form id="libraryUploadForm">
+            <div class="form-grid">
+              <div class="field field--full">
+                <label class="label" for="libraryUploadGroups" data-i18n="field.groups">المجموعات</label>
+                <select class="control" id="libraryUploadGroups" name="groups" multiple size="4" required></select>
+              </div>
+              <div class="field">
+                <label class="label" for="libraryUploadSubject" data-i18n="field.subject">المادة</label>
+                <select class="control" id="libraryUploadSubject" name="subject" required></select>
+              </div>
+              <div class="field">
+                <label class="label" for="libraryUploadWeek" data-i18n="package.week">الأسبوع</label>
+                <input class="control" id="libraryUploadWeek" name="weekNumber" type="number" min="1" max="60" value="1" required>
+              </div>
+              <div class="field">
+                <label class="label" for="libraryUploadKind" data-i18n="package.sessionKind">النوع</label>
+                <select class="control" id="libraryUploadKind" name="sessionKind" required>
+                  <option value="lecture" data-i18n="kind.lecture">محاضرة</option>
+                  <option value="tutorial" data-i18n="kind.tutorial">تمارين</option>
+                  <option value="lab" data-i18n="kind.lab">معمل</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="label" for="libraryUploadLecture" data-i18n="package.session">رقم الجلسة</label>
+                <input class="control" id="libraryUploadLecture" name="lectureNumber" type="number" min="1" max="30" value="1" required>
+              </div>
+              <div class="field">
+                <label class="label" for="libraryUploadTitle" data-i18n="package.title">عنوان الملف</label>
+                <input class="control" id="libraryUploadTitle" name="displayName" maxlength="140"
+                       data-i18n-placeholder="package.titlePlaceholder">
+              </div>
+<div class="field field--full">
+                <span class="label" data-i18n="package.attachments">الملفات</span>
+                <label class="dropzone" id="libraryUploadDropzone" for="libraryUploadFile">
+                  <span class="dropzone__icon">
+                    <svg viewBox="0 0 24 24" width="1.35rem" height="1.35rem" aria-hidden="true" focusable="false">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                      <path d="M17 8l-5-5-5 5"></path><path d="M12 3v12"></path>
+                    </svg>
+                  </span>
+                  <span class="dropzone__title" data-i18n="package.dropTitle">اختر ملفات أو أفلتها هنا</span>
+                  <span class="dropzone__hint" data-i18n="package.fileHint">PDF أو Word أو فيديو أو تسجيل صوتي.</span>
+                  <input id="libraryUploadFile" name="files" type="file" multiple
+                         accept=".pdf,.doc,.docx,.mp4,.mov,.webm,.mp3,.m4a,.wav,.ogg">
+                  <ul class="dropzone__files" id="libraryUploadFileList"></ul>
+                </label>
+              </div>
+
+              <div class="field field--full">
+                <label class="check">
+                  <input type="checkbox" id="libraryUploadKeepPrevious" name="keepPrevious">
+                  <span data-i18n="admin.keepPreviousFile">احتفظ بالنسخة السابقة</span>
+                </label>
+              </div>
+
+              <div class="field field--full">
+                <label class="check">
+                  <input type="checkbox" name="published" checked>
+                  <span data-i18n="field.publishedToStudents">متاح للطلاب</span>
+                </label>
+              </div>
+            </div>
+            <div class="cluster" style="margin-block-start:var(--space-4)">
+              <button class="btn btn--primary" type="submit" id="libraryUploadSubmit" data-i18n="action.upload">
+                رفع</button>
+              <button class="btn btn--ghost" type="button" id="libraryUploadReset" data-i18n="action.cancel">إلغاء</button>
+            </div>
+            <p class="message" id="libraryUploadMessage" role="status" aria-live="polite" style="margin-block-start:var(--space-3)"></p>
+          </form>
+        </section>
+
+        <!-- id="adminLibrary" is asserted by backend/scripts/browser-smoke.js -->
         <div id="adminLibrary"></div>
-        <p class="tiny subtle" style="margin-block-start:var(--space-3)" data-i18n="admin.libraryNote">
-          الفهرس يُولَّد من مجلد المواد على الخادم عبر npm run import:library.</p>
+        <p class="message" id="adminLibraryMessage" role="status" aria-live="polite"></p>
+        <p class="tiny subtle" style="margin-block-start:var(--space-3)" data-i18n="admin.librarySourceNote"></p>
       </main>
     </div>
 

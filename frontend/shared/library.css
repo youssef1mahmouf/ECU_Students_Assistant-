@@ -7,6 +7,54 @@
    breaking out of the page column.
    ========================================================================== */
 
+/* Library Management. The subject tile and its files are stacked as one block, so
+   the management controls sit inside the original Library tile rather than turning
+   the page into a separate dashboard. */
+.library__subject {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* A management tile is not a link: it must not lift or look clickable when the
+   whole tile is not. Only the controls inside it are interactive. */
+.library__folder--static {
+  cursor: default;
+}
+
+.library__folder--static:hover {
+  border-color: var(--color-border);
+  box-shadow: var(--shadow-card);
+  transform: none;
+}
+
+.library__folder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+}
+
+@media (max-width: 30rem) {
+  .library__folder--static {
+    flex-wrap: wrap;
+  }
+}
+
+/* File rows gain up to five controls in the management view; let them wrap onto
+   their own line instead of squeezing the file name into an unreadable column. */
+@media (max-width: 46rem) {
+  .library__file {
+    flex-wrap: wrap;
+  }
+
+  .library__file-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
 /* ------------------------------------------------------------- explorer */
 .library {
   display: flex;
