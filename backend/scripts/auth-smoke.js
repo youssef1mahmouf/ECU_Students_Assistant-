@@ -256,6 +256,7 @@ async function main() {
       accountButton: Boolean(document.querySelector('#accountButton')),
       bell: Boolean(document.querySelector('#bellButton')),
       nav: [...document.querySelectorAll('#primaryNav .topnav__link')].map((a) => a.getAttribute('href')),
+<<<<<<< HEAD
       navLabels: [...document.querySelectorAll('#primaryNav .topnav__link')].map((a) => a.textContent.trim()),
     }));
     check('account menu trigger present after sign-in', authed.accountButton);
@@ -269,6 +270,13 @@ async function main() {
       authed.nav.filter((href) => href === '/').length === 1, authed.nav.join(' '));
     check('that link is labelled Home, not left anonymous',
       authed.navLabels.some((label) => /^home$/i.test(label)), authed.navLabels.join(' | '));
+=======
+    }));
+    check('account menu trigger present after sign-in', authed.accountButton);
+    check('notification bell present after sign-in', authed.bell);
+    check('protected navigation present after sign-in', authed.nav.includes('/user/library/'), authed.nav.join(' '));
+    check('public Home link gone from the signed-in bar', !authed.nav.includes('/'), authed.nav.join(' '));
+>>>>>>> c1055696b63be6c2c0d109561a65faf3bf1de155
 
     await page.click('#accountButton');
     await page.waitForSelector('#accountPanel:not([hidden])');

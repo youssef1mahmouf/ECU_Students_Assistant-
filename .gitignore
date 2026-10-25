@@ -30,9 +30,12 @@ frontend/node_modules/
 # The account fixture is regenerated on every run and must never be committed.
 tools/browser-smoke/
 tools/auth-smoke/
+<<<<<<< HEAD
 tools/home-smoke/
 tools/admin-home-smoke/
 tools/group-access-smoke/
+=======
+>>>>>>> c1055696b63be6c2c0d109561a65faf3bf1de155
 
 # Backend build/typecheck output
 backend/test-conn.log

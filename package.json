@@ -26,10 +26,13 @@
     "test:db": "node backend/test-conn.js",
     "verify:browser": "node backend/scripts/browser-smoke.js",
     "verify:auth": "node backend/scripts/auth-smoke.js",
+<<<<<<< HEAD
     "verify:home": "node backend/scripts/home-smoke.js",
     "verify:admin-home": "node backend/scripts/admin-home-smoke.js",
     "verify:group-access": "node backend/scripts/group-access-smoke.js",
     "verify:library-cms": "node backend/scripts/library-cms-smoke.js",
+=======
+>>>>>>> c1055696b63be6c2c0d109561a65faf3bf1de155
     "verify:all": "npm run check && npm run verify && npm run verify:pages && npm run verify:browser"
   },
   "engines": {

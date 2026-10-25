@@ -21,7 +21,11 @@ import '/shared/theme.js';
 import { escapeHtml, initials, svg } from '/shared/ui.js';
 import { t, applyI18n, mountLanguageToggle, onLanguageChange } from '/shared/i18n.js';
 import { currentUser, permissions, loadSession, signOut, onSessionChange } from '/shared/session.js';
+<<<<<<< HEAD
 import { navigationFor, topbarIdsFor, sidebarSectionsFor, accountLinksFor, HOME_ROUTE } from '/shared/nav.js';
+=======
+import { navigationFor, topbarIdsFor, sidebarSectionsFor, accountLinksFor } from '/shared/nav.js';
+>>>>>>> c1055696b63be6c2c0d109561a65faf3bf1de155
 import { mountAppearanceToggle } from '/shared/theme.js';
 import { refreshViews } from '/shared/ui/view.js';
 import { bellItems, notificationsFor, unreadCount, markAllSeen } from '/shared/notifications.js';
@@ -31,6 +35,7 @@ let shellWired = false;
 
 /* --------------------------------------------------------------- identity */
 
+<<<<<<< HEAD
 /* The brand is a permanent Home control: the same link for a guest, a student
    and an administrator. It must not vary with the session, because a logo that
    means "my dashboard" to one visitor and "the public page" to the next is not
@@ -38,6 +43,21 @@ let shellWired = false;
    the Home navigation entries use as well, so the two can never disagree. */
 function brandMarkup() {
   const home = HOME_ROUTE;
+=======
+/* Where the brand goes. Home for a visitor, and the account's own landing page
+   once there is a session - so the logo on /user/signin/ does not send a
+   signed-out visitor to /user/, which would only bounce them straight back to
+   the sign-in page they came from. Derived from the same session the rest of
+   the shell reads; no path is hard-coded per page. */
+function brandHome() {
+  if (booted.area === 'admin' && permissions().isAdmin) return '/admin/dashboard/';
+  if (booted.area === 'user' && currentUser()) return '/user/';
+  return '/';
+}
+
+function brandMarkup() {
+  const home = brandHome();
+>>>>>>> c1055696b63be6c2c0d109561a65faf3bf1de155
   return `<a class="brand" href="${home}">
       <span class="brand__mark" aria-hidden="true">ECU</span>
       <span class="brand__text">
